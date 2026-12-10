@@ -1,0 +1,145 @@
+{
+  "when": "2026-12-10T16:02:04.085Z",
+  "report": [
+    {
+      "name": "01-overview",
+      "loaded": true,
+      "seconds": 307.1,
+      "requests": 1326,
+      "failed": 0,
+      "megabytes": 61.1,
+      "terrainRepair": {
+        "tiles": 153,
+        "repaired": 18,
+        "vertices": 764
+      },
+      "byHostMB": {
+        "3dtiles.nlsc.gov.tw": 50.3,
+        "wmts.nlsc.gov.tw": 10.8
+      }
+    },
+    {
+      "name": "02-street",
+      "loaded": true,
+      "seconds": 306.2,
+      "requests": 1338,
+      "failed": 0,
+      "megabytes": 249.4,
+      "terrainRepair": {
+        "tiles": 149,
+        "repaired": 14,
+        "vertices": 512
+      },
+      "byHostMB": {
+        "3dtiles.nlsc.gov.tw": 238.1,
+        "wmts.nlsc.gov.tw": 11.3
+      }
+    },
+    {
+      "name": "03-compare",
+      "loaded": true,
+      "seconds": 530.1,
+      "requests": 1751,
+      "failed": 0,
+      "megabytes": 187.9,
+      "terrainRepair": {
+        "tiles": 298,
+        "repaired": 29,
+        "vertices": 1087
+      },
+      "byHostMB": {
+        "3dtiles.nlsc.gov.tw": 187.9,
+        "wmts.nlsc.gov.tw": 0
+      }
+    },
+    {
+      "name": "04-basin",
+      "loaded": true,
+      "seconds": 113.5,
+      "requests": 1166,
+      "failed": 0,
+      "megabytes": 7.2,
+      "terrainRepair": {
+        "tiles": 330,
+        "repaired": 40,
+        "vertices": 2553
+      },
+      "byHostMB": {
+        "wmts.nlsc.gov.tw": 4.2,
+        "3dtiles.nlsc.gov.tw": 3
+      }
+    },
+    {
+      "name": "05-lod1-only",
+      "loaded": true,
+      "seconds": 148.3,
+      "requests": 661,
+      "failed": 0,
+      "megabytes": 148.2,
+      "terrainRepair": {
+        "tiles": 342,
+        "repaired": 48,
+        "vertices": 2933
+      },
+      "byHostMB": {
+        "3dtiles.nlsc.gov.tw": 146.9,
+        "wmts.nlsc.gov.tw": 1.3
+      }
+    },
+    {
+      "name": "06-baked-texture",
+      "loaded": true,
+      "seconds": 15.3,
+      "requests": 94,
+      "failed": 0,
+      "megabytes": 0,
+      "terrainRepair": {
+        "tiles": 342,
+        "repaired": 48,
+        "vertices": 2933
+      },
+      "byHostMB": {
+        "wmts.nlsc.gov.tw": 0
+      }
+    },
+    {
+      "name": "07-taiwan",
+      "loaded": true,
+      "seconds": 133.9,
+      "requests": 773,
+      "failed": 0,
+      "megabytes": 9.3,
+      "terrainRepair": {
+        "tiles": 79,
+        "repaired": 0,
+        "vertices": 0
+      },
+      "byHostMB": {
+        "3dtiles.nlsc.gov.tw": 8,
+        "wmts.nlsc.gov.tw": 1.3
+      }
+    }
+  ],
+  "errors": [
+    "Access to XMLHttpRequest at 'https://3dtiles.nlsc.gov.tw/Terrain20M/tiles3d/%E6%AD%A3%E5%B0%84%E5%BD%B1%E5%83%8F/3/2/0/tile.b3dm' from origin 'http://localhost:4173' has been blocked by CORS policy: N",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to XMLHttpRequest at 'https://3dtiles.nlsc.gov.tw/Terrain20M/tiles3d/%E6%AD%A3%E5%B0%84%E5%BD%B1%E5%83%8F/3/0/5/tile.b3dm' from origin 'http://localhost:4173' has been blocked by CORS policy: N",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to XMLHttpRequest at 'https://3dtiles.nlsc.gov.tw/Terrain20M/tiles3d/%E6%AD%A3%E5%B0%84%E5%BD%B1%E5%83%8F/3/0/7/tile.b3dm' from origin 'http://localhost:4173' has been blocked by CORS policy: N",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to XMLHttpRequest at 'https://3dtiles.nlsc.gov.tw/Terrain20M/tiles3d/%E6%AD%A3%E5%B0%84%E5%BD%B1%E5%83%8F/7/56/106/tile.b3dm' from origin 'http://localhost:4173' has been blocked by CORS policy",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to XMLHttpRequest at 'https://3dtiles.nlsc.gov.tw/Terrain20M/tiles3d/%E6%AD%A3%E5%B0%84%E5%BD%B1%E5%83%8F/5/12/27/tile.b3dm' from origin 'http://localhost:4173' has been blocked by CORS policy:",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to XMLHttpRequest at 'https://3dtiles.nlsc.gov.tw/Terrain20M/tiles3d/%E6%AD%A3%E5%B0%84%E5%BD%B1%E5%83%8F/3/3/5/tile.b3dm' from origin 'http://localhost:4173' has been blocked by CORS policy: N",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to XMLHttpRequest at 'https://3dtiles.nlsc.gov.tw/Terrain20M/tiles3d/%E6%AD%A3%E5%B0%84%E5%BD%B1%E5%83%8F/3/3/0/tile.b3dm' from origin 'http://localhost:4173' has been blocked by CORS policy: N",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to XMLHttpRequest at 'https://3dtiles.nlsc.gov.tw/Terrain20M/tiles3d/%E6%AD%A3%E5%B0%84%E5%BD%B1%E5%83%8F/3/4/3/tile.b3dm' from origin 'http://localhost:4173' has been blocked by CORS policy: N",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to XMLHttpRequest at 'https://3dtiles.nlsc.gov.tw/Terrain20M/tiles3d/%E6%AD%A3%E5%B0%84%E5%BD%B1%E5%83%8F/3/4/1/tile.b3dm' from origin 'http://localhost:4173' has been blocked by CORS policy: N",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to XMLHttpRequest at 'https://3dtiles.nlsc.gov.tw/Terrain20M/tiles3d/%E6%AD%A3%E5%B0%84%E5%BD%B1%E5%83%8F/3/5/2/tile.b3dm' from origin 'http://localhost:4173' has been blocked by CORS policy: N",
+    "Failed to load resource: net::ERR_FAILED"
+  ]
+}

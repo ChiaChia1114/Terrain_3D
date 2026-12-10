@@ -198,7 +198,7 @@ $('quality-out').textContent = qualityLabel(state.sse);
 $('compare').addEventListener('change', (e) => {
   state.compare = e.target.checked;
   if (state.compare && !visible.buildings) {
-    visible.buildings = true; // 右半邊至少要有白模才看得出差異
+    visible.buildings = true; // 右半邊至少要有建物模型才看得出差異
     $('layer-buildings').checked = true;
   }
   applyState();

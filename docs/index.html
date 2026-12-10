@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>埔里實景網格 3D 初版成效</title>
+<meta name="claude:search" content="臺灣 3D 地形初版的成效報告，以國土測繪中心開放的三維實景影像網格、20 公尺數值地形、正射影像與 3D 建物在 CesiumJS 組成埔里場景。頁面有實際渲染截圖輪播、關鍵數字、圖資問題與處理方式，以及 Gemini 說法的查核表。風格像一張測量地圖的圖例與圖面。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Overpass:wght@600;800&display=swap">
+<style>
+/* VOICE: 測繪單位的成果報告，冷靜、精確，先講結論
+   IDEA: 一張地形圖：圖面滿版，文字像圖例框放在邊上
+   PICTURE: 實際渲染的埔里實景網格截圖，滿版，圖例框疊在左側
+   COLOUR and TYPE: 地圖紙白、海藍、等高線棕、路線洋紅；Noto Sans TC＋Overpass 數字
+   LAYOUT: 圖面帶＋圖例框、數字條、截圖輪播、問題清單、查核表 */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e6eee9);--sea:light-dark(#bfe3ee,#123544);--brown:light-dark(#a8551b,#e0955c);--mag:light-dark(#d6127e,#ff5fb2);--line:light-dark(#d9d6c4,#24414f);--panel:light-dark(rgba(251,251,242,.94),rgba(13,28,36,.92));--muted:light-dark(#4b5a61,#a8b8bd)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.4vw,48px);line-height:1.1;font-weight:900;margin:0 0 12px;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.15;font-weight:900;margin:0 0 18px;text-wrap:balance}
+h3{font-size:17px;margin:0 0 4px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:var(--mag)}
+.num{font-family:Overpass,"Noto Sans TC",sans-serif;font-weight:800;font-variant-numeric:tabular-nums}
+.lead{font-size:17px;color:var(--muted);max-width:62ch}
+.map{position:relative;background:var(--sea);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.map img{display:block;width:100%;height:clamp(360px,58vw,720px);object-fit:cover}
+.legend{position:absolute;left:max(5vw,16px);bottom:28px;width:min(360px,calc(100% - 32px));background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 16px;box-shadow:0 8px 28px rgba(0,0,0,.22);font-size:14.5px}
+.legend b{color:var(--brown)}
+.legend ul{list-style:none;margin:8px 0 0;padding:0}
+.legend li{display:flex;gap:10px;align-items:center;padding:3px 0}
+.sw{width:22px;height:12px;border-radius:2px;flex:none;border:1px solid rgba(0,0,0,.2)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:0;border-top:2px solid var(--ink);border-bottom:1px solid var(--line)}
+.fig{padding:16px 18px 18px 0;border-right:1px solid var(--line)}
+.fig:last-child{border-right:0}
+.fig .num{font-size:clamp(30px,3.4vw,40px);line-height:1;display:block;color:var(--ink)}
+.fig .num small{font-size:16px;font-weight:600;margin-left:4px;white-space:nowrap}
+.fig span{display:block;font-size:14px;color:var(--muted);margin-top:6px}
+.fig em{font-style:normal;color:var(--mag);font-weight:700}
+.reel{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:10px;scrollbar-width:thin}
+.shot{flex:0 0 min(860px,88%);scroll-snap-align:start;margin:0}
+.shot img{display:block;width:100%;aspect-ratio:1280/760;object-fit:cover;border-radius:6px;border:1px solid var(--line);background:var(--sea)}
+.shot figcaption{padding:10px 2px 0;font-size:15px}
+.shot .meta{color:var(--muted);font-size:13.5px;white-space:nowrap}
+.ctrl{display:flex;gap:10px;align-items:center;margin:0 0 14px}
+.ctrl button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.ctrl button:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.ctrl .count{color:var(--muted);font-size:14px;margin-left:auto}
+.issues{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:12px 36px;margin:0;padding:0;list-style:none}
+.issues li{padding:14px 0;border-top:1px solid var(--line)}
+.issues .fix{color:var(--brown);font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-bottom:1px solid var(--line)}
+th{font-size:13.5px;color:var(--muted);font-weight:700}
+.tag{display:inline-block;white-space:nowrap;font-weight:700;font-size:13.5px;padding:1px 8px;border-radius:4px}
+.ok{background:light-dark(#dcefdc,#1d3d2a);color:light-dark(#215a2b,#a9e0b3)}
+.warn{background:light-dark(#fde3ef,#4a1830);color:light-dark(#9c0d5b,#ffb3d6)}
+.na{background:light-dark(#ecebe2,#23343d);color:var(--muted)}
+.next{columns:2 320px;column-gap:40px;margin:0;padding-left:20px}
+.next li{break-inside:avoid;margin:0 0 12px}
+footer{font-size:14px;color:var(--muted);border-top:2px solid var(--ink)}
+code{font-size:.92em;overflow-wrap:anywhere}
+pre,.scroll{overflow-x:auto}
+@media(max-width:600px){
+ .legend{position:static;width:auto;margin:0;border-radius:0;border-left:0;border-right:0;box-shadow:none}
+ .fig{border-right:0;border-bottom:1px solid var(--line);padding-right:0}
+ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:5.5em;margin-inline-start:-6em;white-space:normal;color:var(--muted);font-size:12.5px}.stack td:empty{display:none}
+}
+@media(prefers-reduced-motion:reduce){.reel{scroll-behavior:auto}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+
+<header class="band"><div class="wrap">
+  <h1>埔里實景網格初版：城市細節清楚可用，地形服務仍需前端修補</h1>
+  <p class="lead">以 CesiumJS 即時串流內政部國土測繪中心免申請開放的 3D Tiles，組成「三維實景影像網格＋20 m 數值地形＋正射影像＋3D 建物」的混合場景。埔里是目前免申請服務中唯一有實景網格的地區。</p>
+</div></header>
+
+<section class="map" aria-label="埔里市區全景">
+  <img src="screenshots/hero.jpg" alt="埔里市區實景網格全景，可見街廓、操場與高樓">
+  <div class="legend">
+    <b>圖例</b>
+    <ul>
+      <li><span class="sw" style="background:#c8574a"></span>三維實景影像網格（埔里都市計畫，L15–L20）</li>
+      <li><span class="sw" style="background:#6f8f5a"></span>20 m 數值地形＋正射影像 PHOTO2</li>
+      <li><span class="sw" style="background:#e8e6dc"></span>3D 建物模型（南投縣分棟版，可開關）</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band"><div class="wrap">
+  <div class="figs" id="figs"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>實際渲染畫面</h2>
+  <p>以無頭 Chromium（軟體渲染、1280×760）依序實際載入的畫面。秒數受軟體渲染拖累，有 GPU 的電腦會快很多。傳輸量是該畫面<b>新增</b>的量，每張都註明是從空快取開始，或接在哪個畫面之後（沿用其快取）。</p>
+  <div class="ctrl">
+    <button type="button" id="prev" aria-label="上一張">← 上一張</button>
+    <button type="button" id="next" aria-label="下一張">下一張 →</button>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="reel" id="reel" tabindex="0" aria-label="截圖輪播"></div>
+</div></section>
+
+<section class="band" style="background:light-dark(#f3f1e4,#102530)"><div class="wrap">
+  <h2>圖資問題與前端處理</h2>
+  <ul class="issues" id="issues"></ul>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Gemini 說法查核</h2>
+  <p>對照 Gemini 分享對話「台灣3D城市模型」的內容，逐項以 2026-12-10 實測結果查核。</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Gemini 的說法</th><th>實測結果</th><th>判定</th></tr></thead>
+    <tbody id="checks"></tbody>
+  </table></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>下一步建議</h2>
+  <ul class="next" id="next-steps"></ul>
+</div></section>
+
+<footer class="band"><div class="wrap">
+  <p>圖資來源：內政部國土測繪中心（3D Tiles：3dtiles.nlsc.gov.tw；WMTS：wmts.nlsc.gov.tw）。檢視器原始碼在 GitHub 專案 ChiaChia1114/Terrain_3D 的 <code>claude/eloquent-gates-tzdsys</code> 分支，執行 <code>npm install &amp;&amp; npm run dev</code> 即可在本機互動瀏覽。</p>
+</div></footer>
+
+<script>
+{
+const figs = [
+  ['6.2', 'km²', '實景網格覆蓋範圍，埔里市區核心約 3.2 × 2.6 km'],
+  ['L20', '', '伺服器實際提供的最細層；tileset 列到 L22，但 L21／L22 回 406'],
+  ['3.4', 'm', '實景網格地面與 20 m 地形的最大高差（5 個取樣點，其餘 4 點在 1.4 m 內），同一套高程基準'],
+  ['1', '區', '免申請可串流的實景網格；Gemini 說的 51 區指 <em>付費申購</em>'],
+  ['249', 'MB', '市區近景從空快取開始載入的傳輸量；流量是正式上線前要處理的重點'],
+];
+document.getElementById('figs').innerHTML = figs.map(([n, u, t]) =>
+  `<div class="fig"><span class="num">${n}${u ? `<small>${u}</small>` : ''}</span><span>${t}</span></div>`).join('');
+
+const shots = [
+ {
+  "file": "01-overview.jpg",
+  "title": "埔里市區全景",
+  "text": "實景網格（中央）與 20 m 地形＋正射影像（周圍）接合，網格內的街廓、操場、高樓都有立體感。",
+  "meta": "軟體渲染 307 秒 · 1326 個請求 · 新增 61 MB（空快取）"
+ },
+ {
+  "file": "02-street.jpg",
+  "title": "市區近景",
+  "text": "實景網格細到 L20，建築立面、屋頂材質與圓環都清楚；這也是傳輸量最大的畫面。",
+  "meta": "軟體渲染 306 秒 · 1338 個請求 · 新增 249 MB（空快取）"
+ },
+ {
+  "file": "03-compare.jpg",
+  "title": "左右比較：實景網格 vs 建物模型",
+  "text": "左邊實景網格，招牌、陽台、屋頂細節都看得到；右邊是 20 m 地形＋南投縣分棟版建物模型，量體與高度正確，牆面只有通用貼圖。",
+  "meta": "軟體渲染 530 秒 · 1751 個請求 · 新增 188 MB（接在近景之後）"
+ },
+ {
+  "file": "04-basin.jpg",
+  "title": "埔里盆地地形",
+  "text": "盆地四周的山地由 20 m 地形呈現，起伏與盆地輪廓清楚，實景網格位在盆地中央。",
+  "meta": "軟體渲染 114 秒 · 1166 個請求 · 新增 7 MB（接在比較圖之後）"
+ },
+ {
+  "file": "05-lod1-only.jpg",
+  "title": "沒有實景網格時",
+  "text": "只用地形＋建物模型＋道路的混合圖層，這是全臺其他地區目前用免申請服務能做到的效果。",
+  "meta": "軟體渲染 148 秒 · 661 個請求 · 新增 148 MB（接在盆地之後）"
+ },
+ {
+  "file": "06-baked-texture.jpg",
+  "title": "地形內建貼圖",
+  "text": "Terrain20M「正射影像」版的貼圖燒入了道路編號與路名，所以預設改用無標註的 WMTS 正射影像披覆。",
+  "meta": "軟體渲染 15 秒 · 94 個請求 · 新增 0 MB（接在第 5 張之後）"
+ },
+ {
+  "file": "07-taiwan.jpg",
+  "title": "全臺灣",
+  "text": "20 m 地形與正射影像涵蓋全島；從 400 多公里高空看，地形起伏並不明顯，要拉近（如盆地畫面）才有立體感。實景網格目前只在埔里一處。",
+  "meta": "軟體渲染 134 秒 · 773 個請求 · 新增 9 MB（空快取）"
+ }
+];
+const reel = document.getElementById('reel');
+reel.innerHTML = shots.map((s, i) => `<figure class="shot" id="shot-${i}">
+  <img src="screenshots/${s.file}" alt="${s.title}" loading="${i < 2 ? 'eager' : 'lazy'}">
+  <figcaption><h3>${s.title}</h3>${s.text}<br><span class="meta">${s.meta}</span></figcaption></figure>`).join('');
+let cur = 0;
+const count = document.getElementById('count');
+const go = (i) => { cur = Math.max(0, Math.min(shots.length - 1, i)); document.getElementById(`shot-${cur}`).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest', inline: 'start' }); count.textContent = `${cur + 1} / ${shots.length}`; };
+document.getElementById('prev').addEventListener('click', () => go(cur - 1));
+document.getElementById('next').addEventListener('click', () => go(cur + 1));
+reel.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1); } });
+reel.addEventListener('scroll', () => { const w = reel.firstElementChild?.getBoundingClientRect().width || 1; const i = Math.round(reel.scrollLeft / (w + 18)); if (i !== cur) { cur = i; count.textContent = `${cur + 1} / ${shots.length}`; } }, { passive: true });
+count.textContent = `1 / ${shots.length}`;
+
+const issues = [
+  ['實景網格 L21／L22 不存在', 'tileset 列了 3,184 個 L21／L22 瓦片，伺服器一律回 HTTP 406（內文為上游 404），近看會破洞。', '載入前剪除這兩層。'],
+  ['實景網格幾何誤差偏小', 'geometricError 約等於貼圖像素大小（L20 為 0.0625 m），照預設門檻幾乎只顯示最粗的根節點。', '前端放大 16 倍，細節才會正常展開。'],
+  ['地形貼圖燒入標註', 'Terrain20M「正射影像」版的貼圖含路名、道路編號與地標符號，3D 下很干擾。', '改披覆無標註的 WMTS 正射影像，並提高 2 個影像層級。'],
+  ['地形邊緣零高程', '部分瓦片邊緣一整列頂點高程為 0，盆地裡出現直落海平面的牆。埔里周邊抽查：第 14 層 62%、第 16 層 17%。', '攔截瓦片，把零高程頂點抬到最近正常頂點的高度。'],
+  ['地形瓦片多版本', '同一網址在 6 次請求出現 3 種內容；第 14 層有兩套高程，其中一套整體偏低 12–18 m。服務標示「測試用」。', '前端無法判斷，列為已知問題；建議改用自建地形。'],
+  ['垂直對位良好', '實景網格地面、20 m 地形、建物底部在 5 個取樣點相差 −3.4～+1.4 m，三者高程基準一致。', '依網格實際範圍內縮 20 m 裁切地形與建物模型，避免重疊閃爍。'],
+];
+document.getElementById('issues').innerHTML = issues.map(([h, t, f]) => `<li><h3>${h}</h3><p>${t}</p><span class="fix">處理：${f}</span></li>`).join('');
+
+const T = { ok: ['ok', '相符'], warn: ['warn', '需區分'], na: ['na', '未驗證'] };
+const checks = [
+  ['國土測繪中心「多維度國家空間資訊服務平臺」是臺灣最接近 PLATEAU 的官方平台', '3dmaps.nlsc.gov.tw 可連線', 'ok'],
+  ['免費、免申請的 OGC 3D Tiles 與 I3S 服務，附兩份服務清單', '兩份清單都取得，格式為 JSON，瀏覽器可跨網域讀取', 'ok'],
+  ['建物模型涵蓋全臺', '3D Tiles 清單有 22 縣市建物模型，另有 13 縣市分棟版', 'ok'],
+  ['三維實景影像網格已有 51 區', '3D Tiles 與 I3S 免申請清單都只有「埔里都市計畫」1 區；51 區應為付費申購的實體圖資', 'warn'],
+  ['沒有實景網格的地方，用 DTM＋正射影像＋LOD1 白模混合補齊', '與服務內容一致，本初版即依此架構實作', 'ok'],
+  ['實景網格實體檔每公頃 40／80 元', '屬收費標準法規，不在本次實測範圍', 'na'],
+];
+document.getElementById('checks').innerHTML = checks.map(([a, b, k]) => `<tr><td>${a}</td><td>${b}</td><td><span class="tag ${T[k][0]}">${T[k][1]}</span></td></tr>`).join('');
+
+const steps = [
+  '<b>地形改自建</b>：以政府開放的 20 m（或申購的 5 m）DTM 產製 quantized-mesh 地形，改用 Cesium 原生地形與影像披覆，可同時解決零高程、多版本與貼圖標註問題。',
+  '<b>擴充實景網格範圍</b>：其他都市計畫區需向國土測繪圖資 e 商城申購 3D Tiles 或 3MX，自行託管後可直接沿用本檢視器。',
+  '<b>控制流量</b>：近景單畫面可達上百 MB。正式上線前應評估 CDN 快取、調整預設細緻度，並確認國土測繪中心的介接流量規範。',
+  '<b>回報國土測繪中心</b>：L21／L22 缺檔、幾何誤差偏小、Terrain20M 零高程與多版本，修正後前端的補丁即可移除。',
+];
+document.getElementById('next-steps').innerHTML = steps.map((s) => `<li>${s}</li>`).join('');
+}
+</script>
+</body>
+</html>

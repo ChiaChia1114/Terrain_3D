@@ -2,7 +2,7 @@
 // 用法：先 `npm run build && npm run preview`，再執行 `node scripts/screenshots.mjs [baseUrl] [outDir]`
 // 需要 playwright（可用全域安裝，或 `npm i -D playwright && npx playwright install chromium`）。
 import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const base = process.argv[2] || 'http://localhost:4173/';
@@ -54,7 +54,7 @@ const report = [];
 for (const shot of SHOTS) {
   net = { requests: 0, bytes: 0, failed: 0, byHost: {} };
   const t0 = Date.now();
-  await page.evaluate((s) => window.__terrain3d.set(s), shot);
+  await page.evaluate((s) => window.__terrain3d.set({ compare: false, ...s }), shot);
   const wait = await page.evaluate((ms) => window.__terrain3d.waitForTiles(ms), Number(process.env.WAIT_MS || 420000));
   // 暫停渲染迴圈、手動畫一格，避免軟體渲染持續佔用而截不到圖
   await page.evaluate(() => {
@@ -77,6 +77,11 @@ for (const shot of SHOTS) {
   report.push(entry);
   console.log(JSON.stringify(entry));
 }
-writeFileSync(`${outDir}/report.json`, JSON.stringify({ when: new Date().toISOString(), report, errors: errors.slice(0, 20) }, null, 2));
+let previous = [];
+try {
+  previous = JSON.parse(readFileSync(`${outDir}/report.json`, 'utf8')).report.filter((r) => !report.some((n) => n.name === r.name));
+} catch {}
+const merged = [...previous, ...report].sort((a, b) => a.name.localeCompare(b.name));
+writeFileSync(`${outDir}/report.json`, JSON.stringify({ when: new Date().toISOString(), report: merged, errors: errors.slice(0, 20) }, null, 2));
 console.log('errors:', errors.slice(0, 10));
 await browser.close();

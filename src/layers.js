@@ -65,6 +65,6 @@ export const VIEWS = {
   },
   taiwan: {
     label: '全臺灣',
-    lon: 120.95, lat: 21.2, height: 420000, heading: 0, pitch: -55,
+    lon: 120.95, lat: 20.5, height: 430000, heading: 0, pitch: -52,
   },
 };
