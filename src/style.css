@@ -1,0 +1,55 @@
+:root {
+  --ink: #13242e;
+  --paper: rgba(251, 251, 242, 0.94);
+  --line: #c9cdbf;
+  --accent: #a8551b;
+  font: 14px/1.5 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
+  color: var(--ink);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1c24; }
+#viewer { position: absolute; inset: 0; }
+
+.panel {
+  position: absolute; top: 12px; left: 12px; width: 300px; max-height: calc(100% - 64px);
+  overflow-y: auto; padding: 14px 16px; background: var(--paper);
+  border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+}
+.panel h1 { font-size: 18px; margin: 0; line-height: 1.2; }
+.panel .sub { margin: 2px 0 10px; color: #4b5a61; font-size: 12.5px; }
+fieldset { border: 0; border-top: 1px solid var(--line); margin: 0; padding: 8px 0 6px; }
+legend { font-weight: 700; padding: 0 4px 0 0; color: var(--accent); }
+label { display: flex; gap: 6px; align-items: center; margin: 4px 0; cursor: pointer; }
+label.indent { padding-left: 22px; }
+select { font: inherit; padding: 2px 4px; margin-left: auto; }
+input[type='range'] { width: 100%; }
+.scale { display: flex; justify-content: space-between; font-size: 12px; color: #4b5a61; }
+.views { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.views button {
+  font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px;
+  background: #fff; cursor: pointer;
+}
+.views button:hover, .views button:focus-visible { border-color: var(--accent); outline: none; }
+
+.slider {
+  position: absolute; top: 0; bottom: 0; left: 50%; width: 4px; margin-left: -2px;
+  background: #fff; cursor: ew-resize; touch-action: none; z-index: 2;
+}
+.slider span {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  background: #fff; color: var(--ink); border-radius: 50%; width: 32px; height: 32px;
+  display: grid; place-items: center; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.status {
+  position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 16px;
+  justify-content: space-between; padding: 6px 12px; font-size: 12.5px;
+  background: rgba(13, 28, 36, 0.78); color: #e8efe9;
+}
+#loading.busy { color: #ffd27a; }
+.credits { bottom: 30px !important; }
+
+@media (max-width: 600px) {
+  .panel { width: auto; right: 12px; max-height: 45%; }
+  .status { flex-direction: column; gap: 0; }
+}
