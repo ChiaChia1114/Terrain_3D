@@ -76,13 +76,11 @@ def encode_tile(gx: np.ndarray, gy: np.ndarray, heights: np.ndarray, triangles: 
     tris = np.asarray(triangles, dtype=np.int64).reshape(-1, 3)
 
     # 依三角形中首次出現的順序重排頂點（high-water mark 編碼的前提）
-    order = []
+    flat = tris.ravel()
+    uniq, first = np.unique(flat, return_index=True)
+    order = uniq[np.argsort(first)]
     seen = np.full(len(gx), -1, dtype=np.int64)
-    for idx in tris.ravel():
-        if seen[idx] < 0:
-            seen[idx] = len(order)
-            order.append(idx)
-    order = np.array(order, dtype=np.int64)
+    seen[order] = np.arange(len(order))
     gx, gy, heights = gx[order], gy[order], heights[order]
     tris = seen[tris]
 
@@ -124,13 +122,13 @@ def encode_tile(gx: np.ndarray, gy: np.ndarray, heights: np.ndarray, triangles: 
     if use32 and len(out) % 4:
         out += b'\x00' * (4 - len(out) % 4)
     flat = tris.ravel()
-    highest = 0
-    codes = np.empty(len(flat), dtype=np.int64)
-    for i, idx in enumerate(flat):
-        codes[i] = highest - idx
-        if codes[i] == 0:
-            highest += 1
-    if np.any(codes < 0):
+    # high-water mark：codes[i] = 此前出現過的頂點數 − 索引（首次出現時為 0）
+    is_first = np.zeros(len(flat), dtype=np.int64)
+    _, first_pos = np.unique(flat, return_index=True)
+    is_first[first_pos] = 1
+    highest_before = np.cumsum(is_first) - is_first
+    codes = highest_before - flat
+    if np.any(codes < 0) or np.any(codes[first_pos] != 0):
         raise ValueError('high-water mark encoding failed')
     out += struct.pack('<I', len(tris))
     out += codes.astype(np.uint32 if use32 else np.uint16).tobytes()
