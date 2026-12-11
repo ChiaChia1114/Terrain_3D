@@ -10,14 +10,16 @@ const outDir = process.argv[3] || 'docs/screenshots';
 const only = process.env.SHOTS?.split(',');
 mkdirSync(outDir, { recursive: true });
 
+const L = { mesh: true, buildings: true };
 const SHOTS = [
-  { name: '01-overview', view: 'overview', layers: { mesh: true, terrain: true, buildings: false, roads: false }, imagery: 'PHOTO2' },
-  { name: '02-street', view: 'street', layers: { mesh: true, terrain: true, buildings: false, roads: false }, imagery: 'PHOTO2' },
-  { name: '03-compare', view: 'street', layers: { mesh: true, terrain: true, buildings: true, roads: false }, imagery: 'PHOTO2', compare: true, split: 0.5 },
-  { name: '04-basin', view: 'basin', layers: { mesh: true, terrain: true, buildings: false, roads: false }, imagery: 'PHOTO2' },
-  { name: '05-lod1-only', view: 'overview', layers: { mesh: false, terrain: true, buildings: true, roads: true }, imagery: 'PHOTO2' },
-  { name: '06-baked-texture', view: 'overview', layers: { mesh: false, terrain: true, buildings: false, roads: false }, imagery: 'baked' },
-  { name: '07-taiwan', view: 'taiwan', layers: { mesh: true, terrain: true, buildings: false, roads: false }, imagery: 'PHOTO2' },
+  { name: '01-taiwan', view: 'taiwan', layers: L, imagery: 'PHOTO2' },
+  { name: '02-puli', view: 'puli', layers: L, imagery: 'PHOTO2' },
+  { name: '03-puli-street', view: 'puliStreet', layers: L, imagery: 'PHOTO2' },
+  { name: '04-taipei', view: 'taipei', layers: L, imagery: 'PHOTO2' },
+  { name: '05-taichung', view: 'taichung', layers: L, imagery: 'PHOTO2' },
+  { name: '06-kaohsiung', view: 'kaohsiung', layers: L, imagery: 'PHOTO2' },
+  { name: '07-hualien', view: 'hualien', layers: L, imagery: 'PHOTO2' },
+  { name: '08-yushan', view: 'yushan', layers: L, imagery: 'PHOTO2' },
 ].filter((s) => !only || only.includes(s.name));
 
 const browser = await chromium.launch({
@@ -54,7 +56,7 @@ const report = [];
 for (const shot of SHOTS) {
   net = { requests: 0, bytes: 0, failed: 0, byHost: {} };
   const t0 = Date.now();
-  await page.evaluate((s) => window.__terrain3d.set({ compare: false, ...s }), shot);
+  await page.evaluate((s) => window.__terrain3d.set(s), shot);
   const wait = await page.evaluate((ms) => window.__terrain3d.waitForTiles(ms), Number(process.env.WAIT_MS || 420000));
   // 暫停渲染迴圈、手動畫一格，避免軟體渲染持續佔用而截不到圖
   await page.evaluate(() => {
@@ -71,7 +73,8 @@ for (const shot of SHOTS) {
     requests: net.requests,
     failed: net.failed,
     megabytes: Math.round(net.bytes / 1e5) / 10,
-    terrainRepair: await page.evaluate(() => ({ ...window.__terrain3d.repairStats })),
+    buildings: await page.evaluate(() => [...window.__terrain3d.active.keys()]),
+    failedTiles: await page.evaluate(() => [...window.__terrain3d.tilesets].reduce((n, t) => n + (t.__failed || 0), 0)),
     byHostMB: Object.fromEntries(Object.entries(net.byHost).map(([h, b]) => [h, Math.round(b / 1e5) / 10])),
   };
   report.push(entry);

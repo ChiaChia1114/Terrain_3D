@@ -3,40 +3,32 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>臺灣 3D 地形 · 埔里實景網格初版</title>
+    <title>臺灣 3D 地形 · 自建地形＋實景網格＋建物模型</title>
   </head>
   <body>
     <main id="viewer"></main>
 
     <aside class="panel" aria-label="圖層與視角">
-      <h1>埔里實景網格 · 初版</h1>
-      <p class="sub">內政部國土測繪中心開放 3D Tiles 即時串流</p>
+      <h1>臺灣 3D 地形</h1>
+      <p class="sub">自建 20 m 地形 · 實景網格 · 3D 建物模型</p>
 
       <fieldset>
         <legend>圖層</legend>
-        <label><input type="checkbox" id="layer-mesh" /> 三維實景影像網格（埔里）</label>
-        <label><input type="checkbox" id="layer-terrain" /> 20 m 數值地形</label>
-        <label><input type="checkbox" id="layer-buildings" /> 3D 建物（南投縣分棟版）</label>
-        <label><input type="checkbox" id="layer-roads" /> 3D 道路（地形貼合版）</label>
+        <label><input type="checkbox" id="layer-mesh" /> 三維實景影像網格（有提供的地區）</label>
+        <label><input type="checkbox" id="layer-buildings" /> 3D 建物模型（其他地區）</label>
         <label>
           影像
           <select id="imagery">
-            <option value="PHOTO2">正射影像（無標註）</option>
+            <option value="PHOTO2">正射影像</option>
             <option value="EMAP">通用電子地圖</option>
             <option value="MOI_HILLSHADE">陰影圖</option>
-            <option value="baked">地形內建貼圖（含標註）</option>
           </select>
         </label>
       </fieldset>
 
       <fieldset>
-        <legend>比較</legend>
-        <label><input type="checkbox" id="compare" /> 左右分割：左＝實景網格，右＝地形＋建物模型</label>
-      </fieldset>
-
-      <fieldset>
         <legend>細緻度 <output id="quality-out"></output></legend>
-        <input type="range" id="quality" min="4" max="32" step="2" value="16" aria-label="細緻度（螢幕空間誤差）" />
+        <input type="range" id="quality" min="8" max="32" step="2" value="16" aria-label="細緻度（螢幕空間誤差）" />
         <div class="scale"><span>最高</span><span>省流量</span></div>
       </fieldset>
 
@@ -46,7 +38,7 @@
       </fieldset>
     </aside>
 
-    <div id="slider" class="slider" hidden><span>⇔</span></div>
+    <div id="notice" class="notice" role="status" hidden></div>
 
     <footer class="status">
       <span id="loading">準備中…</span>

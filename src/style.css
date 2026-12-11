@@ -53,3 +53,9 @@ input[type='range'] { width: 100%; }
   .panel { width: auto; right: 12px; max-height: 45%; }
   .status { flex-direction: column; gap: 0; }
 }
+.notice {
+  position: absolute; top: 12px; right: 12px; max-width: min(420px, calc(100% - 340px));
+  padding: 10px 14px; background: #fff4d6; color: #5a3d00; border: 1px solid #e5c56b;
+  border-radius: 8px; font-size: 13.5px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+@media (max-width: 600px) { .notice { top: auto; bottom: 48px; left: 12px; right: 12px; max-width: none; } }

@@ -2,35 +2,49 @@ import {
   Cartesian3,
   Cartographic,
   Cesium3DTileset,
+  CesiumTerrainProvider,
   ClippingPolygon,
   ClippingPolygonCollection,
   Color,
   Credit,
+  EllipsoidGeodesic,
   EllipsoidTerrainProvider,
   ImageryLayer,
-  RequestScheduler,
   Math as CesiumMath,
+  Matrix4,
+  Rectangle,
+  RequestScheduler,
   ScreenSpaceEventHandler,
   ScreenSpaceEventType,
-  SplitDirection,
   UrlTemplateImageryProvider,
   Viewer,
+  sampleTerrainMostDetailed,
 } from 'cesium';
 import 'cesium/Build/Cesium/Widgets/widgets.css';
 import './style.css';
-import footprint from './data/puli-mesh-footprint.json';
-import { BASEMAPS, NLSC_CREDIT, TILESETS, VIEWS, wmtsUrl } from './layers.js';
-import { installTerrainRepair, repairStats } from './terrainRepair.js';
-import { installDrapeBoost } from './drapeBoost.js';
+import {
+  BASEMAPS,
+  BUILDINGS,
+  BUILDING_POLICY,
+  DATA_URL,
+  MESHES,
+  NLSC_CREDIT,
+  TERRAIN_URL,
+  VIEWS,
+  wmtsUrl,
+} from './layers.js';
 
-installTerrainRepair();
-installDrapeBoost();
-// 兩台 NLSC 主機都支援 HTTP/2，提高每台主機的並行請求上限（Cesium 預設 18），披覆影像才不會排隊太久。
+const footprintFiles = import.meta.glob('./data/*-footprint.json', { eager: true, import: 'default' });
+const footprintOf = (name) => footprintFiles[`./data/${name}`];
+
+// 國土測繪中心主機支援 HTTP/2，提高每台主機的並行請求數（Cesium 預設 18）。
 RequestScheduler.requestsByServer['3dtiles.nlsc.gov.tw:443'] = 36;
 RequestScheduler.requestsByServer['wmts.nlsc.gov.tw:443'] = 36;
 
 const $ = (id) => document.getElementById(id);
 const credit = new Credit(NLSC_CREDIT, true);
+const state = { sse: 16, imagery: 'PHOTO2' };
+const visible = { mesh: true, buildings: true };
 
 function imageryLayer(key) {
   const b = BASEMAPS[key];
@@ -40,7 +54,7 @@ function imageryLayer(key) {
 }
 
 const viewer = new Viewer('viewer', {
-  baseLayer: imageryLayer('PHOTO2'),
+  baseLayer: imageryLayer(state.imagery),
   terrainProvider: new EllipsoidTerrainProvider(),
   baseLayerPicker: false,
   geocoder: false,
@@ -56,106 +70,159 @@ const viewer = new Viewer('viewer', {
 });
 const { scene } = viewer;
 scene.globe.baseColor = Color.fromCssColorString('#1d3b4f');
-scene.globe.maximumScreenSpaceError = 3; // 地球底圖大多被地形瓦片蓋住，降低其影像請求量
+scene.globe.depthTestAgainstTerrain = true; // 3D 模型被山擋住時正確遮蔽
 scene.highDynamicRange = false;
 viewer.cesiumWidget.creditContainer.classList.add('credits');
 
-// ---------------------------------------------------------------------------
-// 3D Tiles 載入
-// ---------------------------------------------------------------------------
-
-// 先讀 tileset.json、修正內容後再交給 Cesium：
-// 1. 移除伺服器實際未提供的層級（dropContent），避免近看時出現破洞；
-// 2. 依 geometricErrorScale 放大幾何誤差，讓細緻度門檻符合一般 3D Tiles 慣例；
-// 3. 把相對路徑改成絕對網址，才能用 Blob URL 載入修正後的 JSON。
-async function preparedTilesetUrl({ url, dropContent, geometricErrorScale = 1 }) {
-  if (!dropContent && geometricErrorScale === 1) return url;
-  const json = await (await fetch(url)).json();
-  const fix = (tile) => {
-    tile.geometricError *= geometricErrorScale;
-    if (tile.content?.uri) tile.content.uri = new URL(tile.content.uri, url).href;
-    if (tile.children) {
-      tile.children = tile.children.filter((c) => !(dropContent && dropContent.test(c.content?.uri ?? '')));
-      tile.children.forEach(fix);
-      tile.children = tile.children.filter((c) => c.content || c.children);
-      if (!tile.children.length) delete tile.children;
-    }
-  };
-  json.geometricError *= geometricErrorScale;
-  fix(json.root);
-  return URL.createObjectURL(new Blob([JSON.stringify(json)], { type: 'application/json' }));
+function notice(text) {
+  const el = $('notice');
+  el.textContent = text;
+  el.hidden = !text;
 }
 
-const footprintClip = Cartesian3.fromDegreesArray(footprint.clip.flat());
+// ---------------------------------------------------------------------------
+// 自建地形
+// ---------------------------------------------------------------------------
+const terrainReady = CesiumTerrainProvider.fromUrl(TERRAIN_URL)
+  .then((provider) => {
+    viewer.terrainProvider = provider;
+    return true;
+  })
+  .catch((err) => {
+    console.error(err);
+    notice('找不到自建地形（public/terrain），目前以平面顯示。請先執行 tools/terrain/build_terrain.py。');
+    return false;
+  });
+
+// ---------------------------------------------------------------------------
+// 實景網格範圍：地形與建物模型在這些範圍內裁掉，避免與網格重疊閃爍
+// ---------------------------------------------------------------------------
+const meshPolygons = MESHES.map((m) => Cartesian3.fromDegreesArray(footprintOf(m.footprint).clip.flat()));
 const makeClip = () =>
-  new ClippingPolygonCollection({ polygons: [new ClippingPolygon({ positions: footprintClip })] });
+  new ClippingPolygonCollection({ polygons: meshPolygons.map((positions) => new ClippingPolygon({ positions })) });
+if (meshPolygons.length) scene.globe.clippingPolygons = makeClip();
 
-const state = { sse: 16, imagery: 'PHOTO2', compare: false, drapeBoost: 2 };
-const visible = { mesh: true, terrain: true, buildings: false, roads: false };
-const loading = {}; // slot -> Promise<Cesium3DTileset>
-const loaded = {}; // slot -> Cesium3DTileset
+const tilesets = new Set();
+function track(ts) {
+  ts.__pending = 0;
+  ts.loadProgress.addEventListener((p, q) => {
+    ts.__pending = p + q;
+    updateStatus();
+  });
+  ts.tileFailed.addEventListener(() => (ts.__failed = (ts.__failed || 0) + 1));
+  tilesets.add(ts);
+  return ts;
+}
 
-function loadSlot(slot, key) {
-  loading[slot] ??= preparedTilesetUrl(TILESETS[key])
-    .then((u) => Cesium3DTileset.fromUrl(u, { maximumScreenSpaceError: state.sse, credit }))
+const meshTilesets = [];
+for (const m of MESHES) {
+  Cesium3DTileset.fromUrl(DATA_URL + m.url, { maximumScreenSpaceError: state.sse, credit })
     .then((ts) => {
-      ts.__pending = 0;
-      ts.loadProgress.addEventListener((p, q) => {
-        ts.__pending = p + q;
-        updateStatus();
-      });
-      if (key === 'terrain') drapeImagery(ts);
+      track(ts).show = visible.mesh;
       scene.primitives.add(ts);
-      loaded[slot] = ts;
-      return ts;
+      meshTilesets.push(ts);
+    })
+    .catch((err) => {
+      console.error(err);
+      notice(`實景網格「${m.name}」載入失敗：${err.message}`);
     });
-  return loading[slot];
 }
 
-// 地形 tileset 上披覆 WMTS 影像；選「內建貼圖」時不披覆，直接顯示瓦片自帶貼圖（含標註）。
-function drapeImagery(ts) {
-  ts.imageryLayers.removeAll();
-  if (state.imagery === 'baked') return;
-  const layer = imageryLayer(state.imagery);
-  layer.drapeLevelBoost = state.drapeBoost;
-  ts.imageryLayers.add(layer);
+// ---------------------------------------------------------------------------
+// 建物模型：依鏡頭位置載入／釋放各縣市
+// ---------------------------------------------------------------------------
+const active = new Map(); // id -> { tileset, cancelled }
+const geodesic = new EllipsoidGeodesic();
+function distanceTo(carto, [lon, lat]) {
+  geodesic.setEndPoints(
+    new Cartographic(carto.longitude, carto.latitude, 0),
+    Cartographic.fromDegrees(lon, lat),
+  );
+  return geodesic.surfaceDistance;
 }
 
-async function applyState() {
-  const jobs = [];
-  if (visible.mesh) jobs.push(loadSlot('mesh', 'mesh'));
-  if (visible.terrain) jobs.push(loadSlot('terrain', 'terrain'));
-  if (visible.terrain && state.compare) jobs.push(loadSlot('terrainFull', 'terrain'));
-  if (visible.buildings) jobs.push(loadSlot('buildings', 'buildings'));
-  if (visible.roads) jobs.push(loadSlot('roads', 'roads'));
-  await Promise.all(jobs);
+function activate(b) {
+  const entry = { tileset: null, cancelled: false };
+  active.set(b.id, entry);
+  Cesium3DTileset.fromUrl(DATA_URL + b.url, {
+    maximumScreenSpaceError: state.sse,
+    clippingPolygons: meshPolygons.length ? makeClip() : undefined,
+    credit,
+  })
+    .then((ts) => {
+      if (entry.cancelled) return ts.destroy();
+      entry.tileset = track(ts);
+      if (BUILDING_POLICY.zOffset) {
+        const up = scene.globe.ellipsoid.geodeticSurfaceNormal(Cartesian3.fromDegrees(...b.center));
+        ts.modelMatrix = Matrix4.fromTranslation(Cartesian3.multiplyByScalar(up, BUILDING_POLICY.zOffset, up));
+      }
+      if (ts.clippingPolygons) ts.clippingPolygons.enabled = visible.mesh;
+      scene.primitives.add(ts);
+    })
+    .catch((err) => {
+      console.error(err);
+      active.delete(b.id);
+      notice(`建物模型「${b.county}」載入失敗：${err.message}`);
+    });
+}
 
-  const left = state.compare ? SplitDirection.LEFT : SplitDirection.NONE;
-  const right = state.compare ? SplitDirection.RIGHT : SplitDirection.NONE;
-  // 每個圖層：[是否顯示, 分割方向, 是否以網格範圍裁切]
-  const rules = {
-    mesh: [visible.mesh, left, false],
-    terrain: [visible.terrain, left, visible.mesh],
-    terrainFull: [visible.terrain && state.compare, SplitDirection.RIGHT, false],
-    buildings: [visible.buildings, right, visible.mesh && !state.compare],
-    roads: [visible.roads, right, visible.mesh && !state.compare],
-  };
-  for (const [slot, ts] of Object.entries(loaded)) {
-    const [show, split, clip] = rules[slot];
-    ts.show = show;
-    ts.splitDirection = split;
-    ts.maximumScreenSpaceError = state.sse;
-    if (clip && !ts.clippingPolygons) ts.clippingPolygons = makeClip();
-    if (ts.clippingPolygons) ts.clippingPolygons.enabled = clip;
+function deactivate(id) {
+  const entry = active.get(id);
+  entry.cancelled = true;
+  if (entry.tileset) {
+    tilesets.delete(entry.tileset);
+    scene.primitives.remove(entry.tileset); // remove 會一併 destroy
   }
-  scene.splitPosition = state.compare ? splitPos : 0;
-  $('slider').hidden = !state.compare;
+  active.delete(id);
+}
+
+function updateBuildings() {
+  const carto = viewer.camera.positionCartographic;
+  const show = visible.buildings && carto.height < BUILDING_POLICY.maxHeight;
+  for (const b of BUILDINGS) {
+    const gap = distanceTo(carto, b.center) - b.radius;
+    const want = show && gap < (active.has(b.id) ? BUILDING_POLICY.deactivate : BUILDING_POLICY.activate);
+    if (want && !active.has(b.id)) activate(b);
+    else if (!want && active.has(b.id)) deactivate(b.id);
+  }
   updateStatus();
 }
+viewer.camera.percentageChanged = 0.02;
+viewer.camera.changed.addEventListener(updateBuildings);
+viewer.camera.moveEnd.addEventListener(updateBuildings);
 
 // ---------------------------------------------------------------------------
-// 相機
+// 介面
 // ---------------------------------------------------------------------------
+function applyQuality() {
+  for (const ts of tilesets) ts.maximumScreenSpaceError = state.sse;
+  scene.globe.maximumScreenSpaceError = Math.max(1, state.sse / 8);
+}
+
+$('layer-mesh').checked = visible.mesh;
+$('layer-mesh').addEventListener('change', (e) => {
+  visible.mesh = e.target.checked;
+  for (const ts of meshTilesets) ts.show = visible.mesh;
+  if (scene.globe.clippingPolygons) scene.globe.clippingPolygons.enabled = visible.mesh;
+  for (const { tileset } of active.values()) if (tileset?.clippingPolygons) tileset.clippingPolygons.enabled = visible.mesh;
+});
+$('layer-buildings').checked = visible.buildings;
+$('layer-buildings').addEventListener('change', (e) => {
+  visible.buildings = e.target.checked;
+  updateBuildings();
+});
+$('imagery').addEventListener('change', (e) => {
+  state.imagery = e.target.value;
+  viewer.imageryLayers.removeAll();
+  viewer.imageryLayers.add(imageryLayer(state.imagery));
+});
+const qualityLabel = (sse) => (sse <= 8 ? '最高' : sse <= 14 ? '高' : sse <= 20 ? '標準' : '省流量');
+$('quality').addEventListener('input', (e) => {
+  state.sse = Number(e.target.value);
+  $('quality-out').textContent = qualityLabel(state.sse);
+  applyQuality();
+});
+$('quality-out').textContent = qualityLabel(state.sse);
 
 function setView(name, duration = 1.6) {
   const v = VIEWS[name];
@@ -166,44 +233,6 @@ function setView(name, duration = 1.6) {
   if (duration === 0) viewer.camera.setView(options);
   else viewer.camera.flyTo({ ...options, duration });
 }
-
-// ---------------------------------------------------------------------------
-// 介面
-// ---------------------------------------------------------------------------
-
-for (const key of Object.keys(visible)) {
-  const box = $(`layer-${key}`);
-  box.checked = visible[key];
-  box.addEventListener('change', () => {
-    visible[key] = box.checked;
-    applyState();
-  });
-}
-
-$('imagery').addEventListener('change', (e) => {
-  state.imagery = e.target.value;
-  viewer.imageryLayers.removeAll();
-  viewer.imageryLayers.add(imageryLayer(state.imagery === 'baked' ? 'PHOTO2' : state.imagery));
-  for (const slot of ['terrain', 'terrainFull']) if (loaded[slot]) drapeImagery(loaded[slot]);
-});
-
-const qualityLabel = (sse) => (sse <= 6 ? '最高' : sse <= 12 ? '高' : sse <= 20 ? '標準' : '省流量');
-$('quality').addEventListener('input', (e) => {
-  state.sse = Number(e.target.value);
-  $('quality-out').textContent = qualityLabel(state.sse);
-  applyState();
-});
-$('quality-out').textContent = qualityLabel(state.sse);
-
-$('compare').addEventListener('change', (e) => {
-  state.compare = e.target.checked;
-  if (state.compare && !visible.buildings) {
-    visible.buildings = true; // 右半邊至少要有建物模型才看得出差異
-    $('layer-buildings').checked = true;
-  }
-  applyState();
-});
-
 $('views').innerHTML = Object.entries(VIEWS)
   .map(([k, v]) => `<button type="button" data-view="${k}">${v.label}</button>`)
   .join('');
@@ -212,27 +241,6 @@ $('views').addEventListener('click', (e) => {
   if (k) setView(k);
 });
 
-// 比較模式分割線
-let splitPos = 0.5;
-const slider = $('slider');
-function moveSlider(pos) {
-  splitPos = Math.min(0.95, Math.max(0.05, pos));
-  slider.style.left = `${splitPos * 100}%`;
-  if (state.compare) scene.splitPosition = splitPos;
-}
-let dragging = false;
-slider.addEventListener('pointerdown', (e) => {
-  dragging = true;
-  slider.setPointerCapture(e.pointerId);
-});
-slider.addEventListener('pointerup', () => (dragging = false));
-slider.addEventListener('pointermove', (e) => {
-  if (!dragging) return;
-  const rect = viewer.container.getBoundingClientRect();
-  moveSlider((e.clientX - rect.left) / rect.width);
-});
-
-// 滑鼠所指位置的座標與高度
 const handler = new ScreenSpaceEventHandler(scene.canvas);
 let lastPick = 0;
 handler.setInputAction((movement) => {
@@ -247,22 +255,27 @@ handler.setInputAction((movement) => {
 }, ScreenSpaceEventType.MOUSE_MOVE);
 
 function updateStatus() {
-  const pending = Object.values(loaded).reduce((n, t) => n + (t.show ? t.__pending : 0), 0);
-  $('loading').textContent = pending > 0 ? `載入中 ${pending} 個瓦片…` : '瓦片已載入';
+  const pending = [...tilesets].reduce((n, t) => n + (t.show ? t.__pending : 0), 0);
+  const counties = [...active.keys()].map((id) => BUILDINGS.find((b) => b.id === id)?.county).filter(Boolean);
+  $('loading').textContent =
+    (pending > 0 ? `載入中 ${pending} 個瓦片` : '瓦片已載入') + (counties.length ? ` · 建物：${counties.join('、')}` : '');
   $('loading').classList.toggle('busy', pending > 0);
 }
 
 // ---------------------------------------------------------------------------
-// 自動化介面（scripts/screenshots.mjs 使用）
+// 自動化介面（scripts/screenshots.mjs、驗收測試使用）
 // ---------------------------------------------------------------------------
-
-async function waitForTiles(timeoutMs = 180000) {
+async function waitForTiles(timeoutMs = 300000) {
   const t0 = performance.now();
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  await terrainReady;
   await sleep(1500);
   let stable = 0;
   while (performance.now() - t0 < timeoutMs) {
-    const done = Object.values(loaded).every((t) => !t.show || t.tilesLoaded) && scene.globe.tilesLoaded;
+    updateBuildings();
+    const pendingActivation = [...active.values()].some((e) => !e.tileset && !e.cancelled);
+    const done =
+      !pendingActivation && [...tilesets].every((t) => !t.show || t.tilesLoaded) && scene.globe.tilesLoaded;
     stable = done ? stable + 1 : 0;
     if (stable >= 3) return { ok: true, ms: Math.round(performance.now() - t0) };
     await sleep(500);
@@ -272,30 +285,45 @@ async function waitForTiles(timeoutMs = 180000) {
 
 window.__terrain3d = {
   viewer,
+  testing: { Color, Rectangle, Cartesian3 }, // 驗收測試用（例如閃爍檢測的正對照）
   state,
   visible,
-  loaded,
-  repairStats,
+  active,
+  tilesets,
   setView,
-  applyState,
   waitForTiles,
-  async set({ view, layers, imagery, compare, split, sse }) {
-    if (layers) for (const [k, v] of Object.entries(layers)) ($(`layer-${k}`).checked = visible[k] = v);
-    if (imagery) {
+  terrainReady,
+  async set({ view, layers, imagery, sse }) {
+    if (layers) {
+      for (const [k, v] of Object.entries(layers)) {
+        const box = $(`layer-${k}`);
+        if (box && box.checked !== v) {
+          box.checked = v;
+          box.dispatchEvent(new Event('change'));
+        }
+      }
+    }
+    if (imagery && imagery !== state.imagery) {
       $('imagery').value = imagery;
       $('imagery').dispatchEvent(new Event('change'));
     }
-    if (sse) state.sse = sse;
-    if (compare !== undefined) state.compare = $('compare').checked = compare;
-    if (split !== undefined) moveSlider(split);
+    if (sse) {
+      state.sse = sse;
+      applyQuality();
+    }
     if (view) setView(view, 0);
-    await applyState();
+    updateBuildings();
+  },
+  // 以自建地形取樣高程（最細層），供驗收測試比對建物與實景網格
+  async sampleTerrain(points) {
+    await terrainReady;
+    const cartos = points.map(([lon, lat]) => Cartographic.fromDegrees(lon, lat));
+    const out = await sampleTerrainMostDetailed(viewer.terrainProvider, cartos);
+    return out.map((c) => c.height);
   },
 };
 
+applyQuality();
 const startView = location.hash.slice(1);
-setView(VIEWS[startView] ? startView : 'overview', 0);
-applyState().catch((err) => {
-  console.error(err);
-  $('loading').textContent = `圖資載入失敗：${err.message}`;
-});
+setView(VIEWS[startView] ? startView : 'puli', 0);
+updateBuildings();

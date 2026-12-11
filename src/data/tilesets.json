@@ -1,0 +1,30 @@
+{
+ "meshes": [
+  {
+   "id": "M03",
+   "name": "埔里都市計畫",
+   "url": "tilesets/mesh/M03/tileset.json",
+   "source": "https://3dtiles.nlsc.gov.tw/MESH/tiles3d/M03/tileset.json",
+   "footprint": "puli-mesh-footprint.json",
+   "center": [
+    120.9673,
+    23.96626
+   ],
+   "radius": 2150
+  }
+ ],
+ "buildings": [
+  {
+   "id": "41",
+   "county": "南投縣",
+   "individual": true,
+   "url": "tilesets/buildings/41/tileset.json",
+   "source": "https://3dtiles.nlsc.gov.tw/building/tiles3d/41/tileset.json",
+   "center": [
+    120.95221,
+    23.87629
+   ],
+   "radius": 56469
+  }
+ ]
+}

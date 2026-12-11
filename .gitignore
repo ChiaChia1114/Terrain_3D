@@ -4,3 +4,6 @@ dist/
 *.log
 tools/.cache/
 __pycache__/
+.venv-terrain/
+public/terrain/
+public/tilesets/

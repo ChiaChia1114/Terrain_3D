@@ -1,0 +1,7 @@
+# 產製自建地形與 3D Tiles 索引所需的 Python 套件（Python 3.10+）
+numpy>=2.0
+scipy>=1.13
+rasterio>=1.4
+pyproj>=3.6
+pydelatin>=0.4
+shapely>=2.0
