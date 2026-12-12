@@ -7,7 +7,7 @@
 因此這裡沿用相同約定（不加大地起伏），各圖資高度才會吻合。
 
 用法：
-  python tools/terrain/build_terrain.py --src DEM.tif:EPSG:3826 [--src KINMEN.tif:EPSG:3825] \\
+  python tools/terrain/build_terrain.py --src DEM_tawiwan.tif [--src DEM_Penghu.tif --src DEM_KinMen.tif] \\
       --out public/terrain --max-level 13
 
 輸出：public/terrain/layer.json 與 {z}/{x}/{y}.terrain（TMS 地理座標分割，第 0 層 2×1 塊）。
@@ -47,9 +47,13 @@ class Source:
     bbox_ll: tuple      # (west, south, east, north)
 
 
-def open_source(spec: str, pixel_is_point: bool | None) -> Source:
+def open_source(spec: str, pixel_is_point=None) -> Source:
+    """spec：路徑[:EPSG]。未指定 EPSG 時採用檔案內嵌的座標系，兩者都沒有才預設 EPSG:3826。
+
+    實測（2025 年版）：臺灣本島檔內嵌 TM 121°；澎湖、金門檔內嵌 TM 119°（其 Metadata.xml 誤寫 EPSG:3826），
+    因此預設以檔案內嵌座標系為準。
+    """
     path, _, crs = spec.partition(':')
-    crs = crs or 'EPSG:3826'
     if path.lower().endswith('.zip'):
         with zipfile.ZipFile(path) as z:
             tifs = [n for n in z.namelist() if n.lower().endswith(('.tif', '.tiff'))]
@@ -60,19 +64,19 @@ def open_source(spec: str, pixel_is_point: bool | None) -> Source:
         arr = ds.read(1).astype(np.float32)
         t = ds.transform
         nodata = ds.nodata
-        area_or_point = (ds.tags().get('AREA_OR_POINT') or '').lower()
-        if ds.crs and not crs:
-            crs = ds.crs.to_string()
+        if not crs:
+            crs = ds.crs.to_wkt() if ds.crs else 'EPSG:3826'
+        crs_name = crs if crs.startswith('EPSG') else (ds.crs.to_string()[:60] if ds.crs else crs)
     if t.is_identity:
         raise SystemExit(f'{path}: GeoTIFF 沒有地理定位資訊，請先補上 world file')
     mask = ~np.isfinite(arr) | (arr < NODATA_BELOW)
     if nodata is not None:
         mask |= arr == nodata
     arr[mask] = 0.0
-    # rasterio 的 transform 指向左上角像元的「角落」；換算成像元中心
-    is_point = pixel_is_point if pixel_is_point is not None else (area_or_point == 'point')
-    x0 = t.c if is_point else t.c + t.a / 2
-    y0 = t.f if is_point else t.f + t.e / 2
+    # GDAL 讀 AREA_OR_POINT=Point 的檔案時，已把 transform 換算成「像元角落」慣例；
+    # 因此網格點一律位於像元中心（= 角落 + 半格），與 .tfw 記錄的左上角網格點座標一致。
+    x0 = t.c + t.a / 2
+    y0 = t.f + t.e / 2
     pyramid = [arr]
     while min(pyramid[-1].shape) > 64:
         a = pyramid[-1]
@@ -84,7 +88,7 @@ def open_source(spec: str, pixel_is_point: bool | None) -> Source:
     lons, lats = to_ll.transform(*np.meshgrid(xs, ys))
     valid = np.argwhere(~mask)
     print(f'{os.path.basename(path)}: {arr.shape[1]}×{arr.shape[0]} px，像元 {t.a:g}×{-t.e:g} m，'
-          f'{"網格點" if is_point else "像元面"}對位，有效 {len(valid) / arr.size:.0%}，'
+          f'左上網格點 ({x0:.0f}, {y0:.0f})，有效 {len(valid) / arr.size:.0%}，'
           f'高程 {arr[~mask].min():.1f}～{arr[~mask].max():.1f} m', flush=True)
     return Source(path, pyramid, (x0, t.a, y0, t.e), Transformer.from_crs('EPSG:4326', crs, always_xy=True),
                   (float(np.min(lons)), float(np.min(lats)), float(np.max(lons)), float(np.max(lats))))
@@ -182,27 +186,25 @@ def main():
     ap.add_argument('--out', default='public/terrain')
     ap.add_argument('--max-level', type=int, default=13)
     ap.add_argument('--error', type=float, default=1.0, help='最細層 TIN 最大高程誤差（公尺），每往上一層加倍')
-    ap.add_argument('--pixel-is-point', choices=['auto', 'yes', 'no'], default='auto')
     ap.add_argument('--workers', type=int, default=os.cpu_count())
     ap.add_argument('--attribution', default='內政部 20 公尺網格數值地形模型（TWVD2001 正高）')
     args = ap.parse_args()
-    pip = None if args.pixel_is_point == 'auto' else args.pixel_is_point == 'yes'
     for spec in args.src:
-        SOURCES.append(open_source(spec, pip))
+        SOURCES.append(open_source(spec))
     bbox = (min(s.bbox_ll[0] for s in SOURCES), min(s.bbox_ll[1] for s in SOURCES),
             max(s.bbox_ll[2] for s in SOURCES), max(s.bbox_ll[3] for s in SOURCES))
     os.makedirs(args.out, exist_ok=True)
-    jobs, available = [], []
+    jobs, available, seen = [], [], set()
     for z in range(args.max_level + 1):
-        if z == 0:
-            rng = [(0, 0, 1, 0)]
-        else:
-            rng = [tile_range(z, bbox)]
-        available.append([{'startX': a, 'startY': b, 'endX': c, 'endY': d} for a, b, c, d in rng])
-        for a, b, c, d in rng:
-            for x in range(a, c + 1):
-                for y in range(b, d + 1):
-                    jobs.append((z, x, y, args.out, args.error, args.max_level))
+        # 每個 DEM 各自列一個範圍，避免產製中間大片海面（例如臺灣海峽）
+        rng = [(0, 0, 1, 0)] if z == 0 else sorted({tile_range(z, src.bbox_ll) for src in SOURCES})
+        available.append([{'startX': a_, 'startY': b_, 'endX': c_, 'endY': d_} for a_, b_, c_, d_ in rng])
+        for a_, b_, c_, d_ in rng:
+            for x in range(a_, c_ + 1):
+                for y in range(b_, d_ + 1):
+                    if (z, x, y) not in seen:
+                        seen.add((z, x, y))
+                        jobs.append((z, x, y, args.out, args.error, args.max_level))
     print(f'範圍 {bbox}，共 {len(jobs)} 塊瓦片（第 0～{args.max_level} 層）', flush=True)
     t0 = time.time()
     total = verts = 0

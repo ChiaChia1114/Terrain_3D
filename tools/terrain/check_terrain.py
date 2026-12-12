@@ -91,12 +91,14 @@ def main():
     errs = []
     cache = {}
     for lon, lat in zip(lons, lats):
-        x, y = tile_of(lon, lat, z)
-        if (x, y) not in cache:
-            cache[(x, y)] = load(args.terrain, z, x, y)
-        t = cache[(x, y)]
         if not interior(lon, lat):
             continue  # 資料邊界（海岸、圖幅外緣）附近的高程本來就陡變，另行目視檢查
+        x, y = tile_of(lon, lat, z)
+        if (x, y) not in cache:
+            if not os.path.exists(os.path.join(args.terrain, str(z), str(x), f'{y}.terrain')):
+                continue  # 不在 available 範圍（由 Cesium 以上層瓦片補）
+            cache[(x, y)] = load(args.terrain, z, x, y)
+        t = cache[(x, y)]
         h = interp(t, bt.tile_bounds(z, x, y), lon, lat)
         ref = bt.sample_tile_point(lon, lat)
         errs.append(h - ref)
