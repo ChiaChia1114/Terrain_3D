@@ -14,11 +14,11 @@ await page.goto(`${base}#taiwan`, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__terrain3d);
 const results = [];
 for (const view of views) {
-  const r = await page.evaluate(async ({ view }) => {
+  const r = await page.evaluate(async ({ view, terrainOnly }) => {
     const t = window.__terrain3d;
     const v = t.viewer;
     v.targetFrameRate = 4;
-    await t.set({ view });
+    await t.set({ view, layers: terrainOnly ? { mesh: false, buildings: false } : { mesh: true, buildings: true } });
     const wait = await t.waitForTiles(420000);
     v.useDefaultRenderLoop = false;
     const grab = async () => {
@@ -51,7 +51,7 @@ for (const view of views) {
       if (d2 > 0) same++;
     }
     return { view, loaded: wait.ok, changedAfter5cm: moved / n, nondeterministic: same / n };
-  }, { view });
+  }, { view, terrainOnly: !!process.env.TERRAIN_ONLY });
   results.push(r);
   console.log(JSON.stringify(r));
 }

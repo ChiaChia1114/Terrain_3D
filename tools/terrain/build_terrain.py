@@ -8,9 +8,10 @@
 
 用法：
   python tools/terrain/build_terrain.py --src DEM_tawiwan.tif [--src DEM_Penghu.tif --src DEM_KinMen.tif] \\
-      --out public/terrain --max-level 13
+      --out public/terrain --max-level 14
 
 輸出：public/terrain/layer.json 與 {z}/{x}/{y}.terrain（TMS 地理座標分割，第 0 層 2×1 塊）。
+第 14 層取樣間距約 8.7 m（DTM 的 2 倍密度）；只到第 13 層（17.5 m）時，山區稜線在 DTM 網格點上的誤差 95% 達 6～7 m。
 Cesium：CesiumTerrainProvider.fromUrl('terrain/')；Cesium for Unreal：Cesium3DTileset 的 URL 指向 layer.json。
 """
 from __future__ import annotations
@@ -184,7 +185,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--src', action='append', required=True, help='DEM 路徑[:EPSG]，可重複；先列者優先')
     ap.add_argument('--out', default='public/terrain')
-    ap.add_argument('--max-level', type=int, default=13)
+    ap.add_argument('--max-level', type=int, default=14)
     ap.add_argument('--error', type=float, default=1.0, help='最細層 TIN 最大高程誤差（公尺），每往上一層加倍')
     ap.add_argument('--workers', type=int, default=os.cpu_count())
     ap.add_argument('--attribution', default='內政部 20 公尺網格數值地形模型（TWVD2001 正高）')

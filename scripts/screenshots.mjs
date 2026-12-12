@@ -10,7 +10,8 @@ const outDir = process.argv[3] || 'docs/screenshots';
 const only = process.env.SHOTS?.split(',');
 mkdirSync(outDir, { recursive: true });
 
-const L = { mesh: true, buildings: true };
+// TERRAIN_ONLY=1：只看自建地形＋正射影像（例如國土測繪中心 3D 服務維護時）
+const L = process.env.TERRAIN_ONLY ? { mesh: false, buildings: false } : { mesh: true, buildings: true };
 const SHOTS = [
   { name: '01-taiwan', view: 'taiwan', layers: L, imagery: 'PHOTO2' },
   { name: '02-puli', view: 'puli', layers: L, imagery: 'PHOTO2' },

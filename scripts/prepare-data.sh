@@ -20,7 +20,7 @@ if [ $# -ge 1 ]; then
   args=()
   for f in "$@"; do args+=(--src "$f"); done
   rm -rf public/terrain
-  python tools/terrain/build_terrain.py "${args[@]}" --out public/terrain --max-level 13
+  python tools/terrain/build_terrain.py "${args[@]}" --out public/terrain --max-level 14
   python tools/terrain/check_terrain.py --terrain public/terrain "${args[@]}" --points 2000
 else
   echo "未提供 DTM，略過地形產製（檢視器會以平面顯示）。"

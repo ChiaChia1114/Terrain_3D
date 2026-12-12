@@ -14,7 +14,7 @@
 ```bash
 npm install
 # 產製資料（需要 Python 3.10+；DTM 請從 https://data.gov.tw/dataset/176927 下載「不分幅」檔）
-scripts/prepare-data.sh 路徑/不分幅_全台20MDEM(2025).zip
+scripts/prepare-data.sh 本島.zip 澎湖.zip 金門.zip
 npm run dev        # http://localhost:5173
 ```
 
@@ -26,7 +26,7 @@ npm run dev        # http://localhost:5173
 
 ```
 內政部 20 m DTM（GeoTIFF, TWD97/TWVD2001）
-  └─ tools/terrain/build_terrain.py ──> public/terrain/（quantized-mesh，第 0–13 層）
+  └─ tools/terrain/build_terrain.py ──> public/terrain/（quantized-mesh，第 0–14 層）
 國土測繪中心 3D Tiles 服務清單
   └─ tools/tilesets/prepare_tilesets.py
        ├─ 實景網格：剪除不存在的層級、幾何誤差 ×16 ──> public/tilesets/mesh/<id>/
@@ -38,21 +38,22 @@ src/main.js（CesiumJS 檢視器） / Cesium for Unreal（讀同一份資料）
 
 `tools/terrain/build_terrain.py`：
 
-- 讀 DEM GeoTIFF（缺 CRS 時由參數指定，臺灣本島 EPSG:3826、金門 EPSG:3825），無資料視為 0 m（海面）。
-- 依 Cesium 的地理座標分割（TMS，第 0 層 2×1 塊）取樣，每塊 129×129 點，最細第 13 層約 17.5 m 間距，對應 20 m DTM。
-- 用 Delatin 建 TIN，最細層容許誤差 1 m，每往上一層加倍；粗層級先降採樣，避免遠景鋸齒。
-- 自己實作 quantized-mesh 編碼（`tools/terrain/qmesh.py`）。常見的 Python 編碼器會把經緯度轉成 float32，在經度 121° 附近只剩約 1.5 m 精度，而且邊緣頂點可能被截斷而不被 Cesium 認成邊緣，造成裂縫。這裡全部用 float64，邊緣頂點精確落在 0 或 32767。
+- 資料：內政部 2025 年版 20 m DTM「不分幅」檔（本島、澎湖、金門三個 GeoTIFF，無資料值 −32767）。
+- 座標系以檔案內嵌為準：本島 TM 121°；澎湖、金門 TM 119°（其 Metadata.xml 誤寫 EPSG:3826，照它設定澎湖會跑到臺灣東邊海上）。
+- 網格點位於像元中心：檔案標記 `AREA_OR_POINT=Point`，GDAL 已換算成角落慣例，不可再偏移半格（否則錯位 10 m）。
+- 依 Cesium 的地理座標分割（TMS，第 0 層 2×1 塊）取樣，每塊 129×129 點，最細第 14 層約 8.7 m 間距（DTM 的 2 倍密度）。只到第 13 層（17.5 m）時，山區稜線在 DTM 網格點上的誤差 95% 達 6～7 m。
+- 用 Delatin 建 TIN，第 14 層容許誤差 1 m，每往上一層加倍；粗層級先降採樣，避免遠景鋸齒。
+- 每個 DEM 各自列入 `available` 範圍，不產製臺灣海峽的空白海面；全臺共 79,241 塊、2.4 GB，產製約 3 分鐘、記憶體約 4.5 GB。
+- 自己實作 quantized-mesh 編碼（`tools/terrain/qmesh.py`，自我測試 `test_qmesh.py`）。常見的 Python 編碼器會把經緯度轉成 float32，在經度 121° 附近只剩約 1.5 m 精度，而且邊緣頂點可能被截斷而不被 Cesium 認成邊緣，造成裂縫。這裡全部用 float64，邊緣頂點精確落在 0 或 32767。
 
-品質檢查（`tools/terrain/check_terrain.py`）目前以合成 DEM 驗證流程：
+品質檢查（官方 DTM，2026-12-12）：
 
 | 項目 | 結果 |
 |---|---|
-| 第 13 層解碼高程 vs DEM（1,330 點） | 中位數 0.31 m，95% 0.76 m，最大 1.07 m |
-| Cesium 實際取樣 vs DEM（300 點，`sampleTerrainMostDetailed`） | 中位數 0.29 m，最大 0.94 m |
-| 相鄰瓦片共用邊兩側高差 | 最大 0.014 m（無裂縫） |
-| 閃爍檢測（相機移 5 cm 前後比對） | 變化像素 0.004% |
-
-> 官方 DTM 到位後會重跑上述檢查，並更新此表。
+| Cesium 實際取樣 vs DTM（`sampleTerrainMostDetailed`，8 地區 320 點） | 中位數 0.23 m，95% 0.76 m；臺北、臺中、高雄、花蓮、埔里、澎湖、金門最大 ≤ 1.1 m，玉山最大 5.1 m |
+| 第 14 層在 DTM 實測網格點上的誤差（各 300 點） | 臺北盆地 95% 0.74 m、埔里 95% 1.24 m；玉山、太魯閣中位數約 0.8 m、95% 3.3～3.8 m（約為 20 m DTM 山區本身的精度） |
+| 相鄰瓦片共用邊兩側高差（第 13 層 1,319 組） | 最大 0.05 m（無裂縫，另由 Cesium 裙邊遮蔽） |
+| DTM vs 國土測繪中心圖資（埔里 5 點，直接解析原始瓦片） | 建物底部 −0.27～+0.52 m；實景網格地面平均 −0.20 m（一點落在溝渠 −3.0 m） |
 
 ### 高程基準
 
@@ -79,10 +80,9 @@ DTM、國土測繪中心的實景網格與建物模型都是 **TWVD2001 正高**
 
 ## 目前狀態
 
-- [x] 自建地形產製流程、編碼器、品質檢查（以合成 DEM 驗證）
+- [x] 自建地形：以官方 2025 年版 20 m DTM 產製全臺（本島、澎湖、金門）並通過品質檢查
 - [x] 檢視器改版：自建地形、實景網格裁切、各縣市建物動態載入
 - [x] 實景網格修正版、建物切分（以南投縣離線資料驗證）
-- [ ] **官方 20 m DTM**：TGOS 只接受臺灣境內連線，雲端環境下載不到，需要在臺灣的電腦下載後提供
 - [ ] **其他縣市建物索引與全區驗收**：國土測繪中心多維度平台 2026-12-11 18:00～12-14 08:00 調校，3D Tiles 主機暫停回應，恢復後執行
 
 ## 資料來源與授權
