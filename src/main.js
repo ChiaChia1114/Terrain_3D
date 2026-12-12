@@ -69,7 +69,8 @@ const viewer = new Viewer('viewer', {
   contextOptions: { webgl: { preserveDrawingBuffer: true } }, // 讓截圖腳本可讀取畫面
 });
 const { scene } = viewer;
-scene.globe.baseColor = Color.fromCssColorString('#1d3b4f');
+// 與國土測繪中心 WMTS 在外海的「無資料」填色（RGB 24, 60, 74）一致，避免無影像處出現色差
+scene.globe.baseColor = Color.fromCssColorString('#183c4a');
 scene.globe.depthTestAgainstTerrain = true; // 3D 模型被山擋住時正確遮蔽
 scene.highDynamicRange = false;
 viewer.cesiumWidget.creditContainer.classList.add('credits');

@@ -1,0 +1,131 @@
+{
+  "when": "2026-12-12T02:51:15.358Z",
+  "report": [
+    {
+      "name": "01-taiwan",
+      "loaded": true,
+      "seconds": 10.6,
+      "requests": 67,
+      "failed": 0,
+      "megabytes": 0.2,
+      "buildings": [],
+      "failedTiles": 0,
+      "byHostMB": {
+        "wmts.nlsc.gov.tw": 0.2
+      }
+    },
+    {
+      "name": "02-puli",
+      "loaded": true,
+      "seconds": 11.1,
+      "requests": 105,
+      "failed": 0,
+      "megabytes": 3.6,
+      "buildings": [],
+      "failedTiles": 0,
+      "byHostMB": {
+        "wmts.nlsc.gov.tw": 3.6
+      }
+    },
+    {
+      "name": "03-puli-street",
+      "loaded": true,
+      "seconds": 6.6,
+      "requests": 75,
+      "failed": 0,
+      "megabytes": 2.5,
+      "buildings": [],
+      "failedTiles": 0,
+      "byHostMB": {
+        "wmts.nlsc.gov.tw": 2.5
+      }
+    },
+    {
+      "name": "04-taipei",
+      "loaded": true,
+      "seconds": 13.4,
+      "requests": 153,
+      "failed": 0,
+      "megabytes": 4.3,
+      "buildings": [],
+      "failedTiles": 0,
+      "byHostMB": {
+        "wmts.nlsc.gov.tw": 4.3
+      }
+    },
+    {
+      "name": "05-taichung",
+      "loaded": true,
+      "seconds": 11.1,
+      "requests": 122,
+      "failed": 0,
+      "megabytes": 3.9,
+      "buildings": [],
+      "failedTiles": 0,
+      "byHostMB": {
+        "wmts.nlsc.gov.tw": 3.9
+      }
+    },
+    {
+      "name": "06-kaohsiung",
+      "loaded": true,
+      "seconds": 14.3,
+      "requests": 153,
+      "failed": 0,
+      "megabytes": 5,
+      "buildings": [],
+      "failedTiles": 0,
+      "byHostMB": {
+        "wmts.nlsc.gov.tw": 5
+      }
+    },
+    {
+      "name": "07-hualien",
+      "loaded": true,
+      "seconds": 21.5,
+      "requests": 147,
+      "failed": 0,
+      "megabytes": 2.7,
+      "buildings": [],
+      "failedTiles": 0,
+      "byHostMB": {
+        "wmts.nlsc.gov.tw": 2.7
+      }
+    },
+    {
+      "name": "08-yushan",
+      "loaded": true,
+      "seconds": 35.1,
+      "requests": 168,
+      "failed": 0,
+      "megabytes": 4.1,
+      "buildings": [],
+      "failedTiles": 0,
+      "byHostMB": {
+        "wmts.nlsc.gov.tw": 4.1
+      }
+    }
+  ],
+  "errors": [
+    "Access to XMLHttpRequest at 'https://3dtiles.nlsc.gov.tw/building/tiles3d/41/0_3__0.glb' from origin 'http://localhost:4173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to XMLHttpRequest at 'https://3dtiles.nlsc.gov.tw/building/tiles3d/41/0__0.glb' from origin 'http://localhost:4173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is p",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to XMLHttpRequest at 'https://3dtiles.nlsc.gov.tw/building/tiles3d/41/0_0__0.glb' from origin 'http://localhost:4173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to XMLHttpRequest at 'https://3dtiles.nlsc.gov.tw/building/tiles3d/41/0_2__0.glb' from origin 'http://localhost:4173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to XMLHttpRequest at 'https://3dtiles.nlsc.gov.tw/building/tiles3d/41/0_1__0.glb' from origin 'http://localhost:4173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to XMLHttpRequest at 'https://3dtiles.nlsc.gov.tw/building/tiles3d/41/0_0_0__0.glb' from origin 'http://localhost:4173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header ",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to XMLHttpRequest at 'https://3dtiles.nlsc.gov.tw/building/tiles3d/41/0_0_3__0.glb' from origin 'http://localhost:4173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header ",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to XMLHttpRequest at 'https://3dtiles.nlsc.gov.tw/building/tiles3d/41/0_1_0__0.glb' from origin 'http://localhost:4173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header ",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to XMLHttpRequest at 'https://3dtiles.nlsc.gov.tw/building/tiles3d/41/0_1_1__0.glb' from origin 'http://localhost:4173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header ",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to XMLHttpRequest at 'https://3dtiles.nlsc.gov.tw/building/tiles3d/41/0_0_1__0.glb' from origin 'http://localhost:4173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header ",
+    "Failed to load resource: net::ERR_FAILED"
+  ]
+}
