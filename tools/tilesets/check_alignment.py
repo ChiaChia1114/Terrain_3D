@@ -152,10 +152,15 @@ def dem_at(lon, lat):
 def check_buildings(tileset, region, limit):
     urls = leaf_contents(tileset, region, limit)
     print(f'建物：區域 {region} 抽查 {len(urls)} 個最細層瓦片')
-    gaps, sinks = [], []
+    gaps, sinks, skipped = [], [], []
 
     def one(url):
-        pts, fid = glb_vertices(audit.fetch(url))
+        try:
+            data = audit.fetch(url)
+        except OSError as err:  # 連不上（例如國土測繪中心維護）就略過，最後回報略過數
+            skipped.append(url)
+            return []
+        pts, fid = glb_vertices(data)
         lon, lat, h = audit.ecef2llh(pts[:, 0], pts[:, 1], pts[:, 2])
         res = []
         w, s, e, n = region
@@ -175,6 +180,8 @@ def check_buildings(tileset, region, limit):
         for r in ex.map(one, urls):
             for g_, s_ in r:
                 gaps.append(g_); sinks.append(s_)
+    if skipped:
+        print(f'  略過 {len(skipped)} 個無法下載的瓦片')
     gaps, sinks = np.array(gaps), np.array(sinks)
     if not len(gaps):
         print('  區域內沒有建物'); return None
@@ -197,7 +204,10 @@ def check_mesh(tileset, points):
         urls = leaf_contents(tileset, (lon0 - 0.0003, lat0 - 0.0003, lon0 + 0.0003, lat0 + 0.0003), 4)
         hs = []
         for u in urls:
-            pts, _ = glb_vertices(audit.fetch(u))
+            try:
+                pts, _ = glb_vertices(audit.fetch(u))
+            except OSError:
+                continue
             lon, lat, h = audit.ecef2llh(pts[:, 0], pts[:, 1], pts[:, 2])
             near = np.hypot(*audit.metres(lon, lat, lon0, lat0)) <= 25
             hs.append(h[near])

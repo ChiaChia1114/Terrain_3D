@@ -14,7 +14,9 @@ export const BUILDINGS = tilesets.buildings ?? [];
 
 // 建物模型的載入策略：鏡頭離地低於 maxHeight 才顯示；縣市範圍邊緣距鏡頭小於 activate 公尺就載入，
 // 大於 deactivate 公尺就釋放（兩者差距避免來回切換）。
-export const BUILDING_POLICY = { maxHeight: 25000, activate: 8000, deactivate: 20000 };
+// zOffset：建物整體下移（公尺）。實測（2026-12-12，埔里 26 棟）建物底部比官方 DTM 高 +0.30 m（最大 +0.48 m），
+// 下移 0.5 m 讓底部埋入地形，近看不會在建物下方露出細縫。
+export const BUILDING_POLICY = { maxHeight: 25000, activate: 8000, deactivate: 20000, zOffset: -0.5 };
 
 // WMTS（GoogleMapsCompatible / Web Mercator），直接鋪在自建地形上。
 export const BASEMAPS = {

@@ -17,7 +17,7 @@
 ```bash
 git clone <本 repo> && cd Terrain_3D
 npm install
-scripts/prepare-data.sh 路徑/不分幅_全台20MDEM(2025).zip
+scripts/prepare-data.sh FT_20MDEM.2025.zip P_20MDEM.2025.zip K_20MDEM.2025.zip   # 本島、澎湖、金門
 ```
 
 Windows 若沒有 bash，可在 PowerShell 逐一執行腳本裡的 `python tools/...` 指令。產出：
@@ -41,7 +41,7 @@ npx http-server public -p 8080 --cors
 2. **地形**：新增 Blank 3D Tiles Tileset，Source 選 From Url，網址填 `http://<主機>:8080/terrain/layer.json`。
 3. **正射影像**：在地形 tileset 上加 Raster Overlay。建議用 URL Template 類型，網址 `https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/{z}/{y}/{x}`，投影選 Web Mercator。佔位符名稱請以外掛版本的說明為準。
 4. **實景網格**：新增 3D Tiles Tileset，From Url 填 `http://<主機>:8080/tilesets/mesh/M03/tileset.json`。這份是修正後的版本：已剪除伺服器沒有的 L21／L22，幾何誤差也已放大 16 倍，直接用原始網址會破洞而且畫質很差。
-5. **建物模型**：控制中心通常只看固定區域，直接載入相關縣市即可，例如南投縣 `tilesets/buildings/41/tileset.json`。各縣市代碼見 `src/data/tilesets.json`。
+5. **建物模型**：控制中心通常只看固定區域，直接載入相關縣市即可，例如南投縣 `tilesets/buildings/41/tileset.json`。各縣市代碼見 `src/data/tilesets.json`。建物底部實測比 DTM 高約 0.3 m（最大約 0.5 m），請把建物 tileset 的 Actor 往下移 0.5 m（Z = −50 cm），避免底部露出細縫；網頁版也做了同樣的處理。
 6. **裁掉網格下方的地形與建物**：放一個 Cesium Cartographic Polygon，頂點用 `docs/unreal/M03-footprint.geojson` 裡 `kind = clip` 的多邊形，然後在地形與建物 tileset 上加 Polygon Raster Overlay 指向它。少了這一步，網格與地形重疊的地方會閃爍。
 
 ## 3. 高程基準（接感測器時一定要注意）
